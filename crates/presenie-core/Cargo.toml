@@ -1,0 +1,24 @@
+[package]
+name = "presenie-core"
+description = "PowerPoint (PPTX) template rendering engine: merge JSON/YAML data into a .pptx template"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+quick-xml = "0.42"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+serde_json_path = "0.7"
+regex = "1"
+thiserror = "2"
+base64 = "0.22"
+log = "0.4"
+
+[dev-dependencies]
+pretty_assertions = "1"

@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
+mod addin;
+
 #[derive(Parser)]
 #[command(
     name = "presenie",
@@ -68,12 +70,50 @@ enum Command {
         #[arg(long, default_value = "16:9")]
         size: String,
     },
+    /// The PowerPoint add-in: serve it locally, write its manifest, or install it
+    #[command(subcommand)]
+    Addin(AddinCmd),
     /// Re-save a .pptx through the engine (normalises it and drops orphaned parts)
     Clone {
         #[arg(short, long)]
         template: PathBuf,
         #[arg(short, long, alias = "outFile", alias = "out-file")]
         out: PathBuf,
+    },
+}
+
+#[derive(Subcommand)]
+enum AddinCmd {
+    /// Serve the add-in over HTTPS on localhost (Office requires HTTPS, even locally)
+    Serve {
+        /// Add-in folder (default: `addin/` next to this executable, else ./addin)
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        #[arg(long, default_value_t = 3000)]
+        port: u16,
+    },
+    /// Print (or write) the add-in manifest, optionally for a self-hosted copy
+    Manifest {
+        /// Base URL the add-in files are served from (https)
+        #[arg(long, default_value = addin::HOSTED_BASE)]
+        url: String,
+        /// Use https://localhost:PORT (what `addin serve` uses)
+        #[arg(long, conflicts_with = "url")]
+        local: bool,
+        #[arg(long, default_value_t = 3000)]
+        port: u16,
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+    },
+    /// Install the add-in into PowerPoint (macOS desktop), or explain how (Windows, web, Microsoft 365)
+    Install {
+        #[arg(long, default_value = addin::HOSTED_BASE)]
+        url: String,
+        /// Install the copy served by `presenie addin serve`
+        #[arg(long, conflicts_with = "url")]
+        local: bool,
+        #[arg(long, default_value_t = 3000)]
+        port: u16,
     },
 }
 
@@ -213,6 +253,38 @@ fn run(cli: Cli) -> Result<ExitCode> {
                     target.1,
                     out.display()
                 );
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Addin(cmd) => {
+            let base = |local: bool, url: String, port: u16| {
+                if local {
+                    format!("https://localhost:{port}")
+                } else {
+                    url
+                }
+            };
+            match cmd {
+                AddinCmd::Serve { dir, port } => addin::serve(&addin::find_dir(dir)?, port)?,
+                AddinCmd::Manifest {
+                    url,
+                    local,
+                    port,
+                    out,
+                } => {
+                    let m = addin::manifest_for(&base(local, url, port))?;
+                    match out {
+                        Some(o) => std::fs::write(&o, m)
+                            .with_context(|| format!("cannot write {}", o.display()))?,
+                        None => print!("{m}"),
+                    }
+                }
+                AddinCmd::Install { url, local, port } => {
+                    println!(
+                        "{}",
+                        addin::install(&addin::manifest_for(&base(local, url, port))?)?
+                    );
+                }
             }
             Ok(ExitCode::SUCCESS)
         }

@@ -4,7 +4,6 @@ description = "WebAssembly build of the presenie engine (used by the PowerPoint 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
 repository.workspace = true
 authors.workspace = true
 publish = false

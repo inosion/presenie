@@ -1,0 +1,157 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v0.2.0"
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Tag matches Cargo, add-in and plugin versions
+        run: |
+          v=$(awk '/^\[workspace.package\]/{f=1} f&&/^version/{gsub(/version = |"/,""); print; exit}' Cargo.toml)
+          test "v$v" = "$TAG" || { echo "::error::tag $TAG != Cargo.toml version $v"; exit 1; }
+          grep -q "<Version>$v.0</Version>" addin/manifest.xml || { echo "::error::addin/manifest.xml <Version> is not $v.0"; exit 1; }
+          grep -q "\"version\": \"$v\"" .claude-plugin/plugin.json || { echo "::error::.claude-plugin/plugin.json version is not $v"; exit 1; }
+
+  wasm:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask wasm
+      - run: cargo xtask bundle
+      - run: cargo xtask site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addin-pkg
+          path: addin/pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundles
+          path: |
+            dist/*.zip
+            dist/*.sha256
+            dist/manifest.xml
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/site
+
+  build:
+    needs: wasm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-musl,  os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: x86_64-apple-darwin,        os: macos-latest }
+          - { target: aarch64-apple-darwin,       os: macos-latest }
+          - { target: x86_64-pc-windows-msvc,     os: windows-latest }
+          - { target: aarch64-pc-windows-msvc,    os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - if: contains(matrix.target, 'linux-musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: addin-pkg
+          path: addin/pkg
+      - run: cargo xtask dist ${{ matrix.target }}
+      - name: Smoke test the binary
+        shell: bash
+        run: |
+          exe=target/${{ matrix.target }}/release/presenie
+          "$exe" --version
+          "$exe" merge -t samples/sample_template1.pptx -d samples/data.json -o out/s1.pptx --strict
+          "$exe" check out/s1.pptx
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.sha256
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Checksums file
+        run: cd artifacts && cat *.sha256 | sort -k2 > SHA256SUMS && ls -la
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=$(mktemp)
+          {
+            echo "## Install"
+            echo
+            echo '```sh'
+            echo "curl -fsSL https://inosion.github.io/presenie/install.sh | PRESENIE_VERSION=$TAG sh"
+            echo '```'
+            echo '```powershell'
+            echo "\$env:PRESENIE_VERSION='$TAG'; irm https://inosion.github.io/presenie/install.ps1 | iex"
+            echo '```'
+            echo
+            echo "PowerPoint add-in: upload \`manifest.xml\` (Home → Add-ins → My Add-ins → Upload My Add-in), or run \`presenie addin install\`."
+            echo "Agent skill: \`presenie-skill-$TAG.zip\` or \`/plugin marketplace add inosion/presenie\`."
+          } > "$notes"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* --title "presenie $TAG" --notes-file "$notes" --generate-notes --verify-tag
+          fi
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

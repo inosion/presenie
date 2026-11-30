@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --workspace --exclude presenie-wasm --locked
+      - name: Smoke test the samples
+        shell: bash
+        run: |
+          cargo run --release --locked -p presenie -- merge -t samples/sample_template1.pptx -d samples/data.json -o out/s1.pptx --strict --report text
+          cargo run --release --locked -p presenie -- merge -t samples/sample_template2.pptx -d samples/data.yml -o out/s2.pptx --strict
+          cargo run --release --locked -p presenie -- check out/s1.pptx
+          cargo run --release --locked -p presenie -- check out/s2.pptx
+
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo xtask wasm
+      - run: cargo xtask site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist/site

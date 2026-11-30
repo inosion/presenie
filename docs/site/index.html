@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>presenie: PowerPoint templates + JSON/YAML data</title>
+<style>
+  :root { --accent:#c62238; --fg:#1d1d1f; --muted:#5f6368; --bg:#fff; --panel:#f5f5f7; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#ececec; --muted:#a0a0a0; --bg:#161616; --panel:#232323; } }
+  body { margin:0; font:16px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 20px 64px; }
+  h1 { font-size: 34px; margin: 0 0 4px; } h1 span { color: var(--accent); }
+  h2 { font-size: 20px; margin: 36px 0 8px; }
+  p.lead { font-size: 18px; color: var(--muted); margin-top: 0; }
+  pre, code { font: 13.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+  pre { background: var(--panel); padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+  code { background: var(--panel); padding: 1px 4px; border-radius: 4px; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--fg) 15%, transparent); vertical-align: top; }
+  a { color: var(--accent); }
+  .buttons a { display:inline-block; margin: 4px 8px 4px 0; padding: 8px 14px; border-radius: 6px; background: var(--accent); color:#fff; text-decoration:none; font-weight:600; }
+  .buttons a.alt { background: var(--panel); color: var(--fg); }
+</style>
+</head>
+<body>
+<main>
+  <h1><span>presenie</span></h1>
+  <p class="lead">Fill PowerPoint templates with JSON or YAML: repeat slides, table rows and shape groups, and replace text and images, while keeping your design intact.</p>
+  <div class="buttons">
+    <a href="https://github.com/inosion/presenie/releases/latest">Download</a>
+    <a class="alt" href="addin/manifest.xml">Add-in manifest</a>
+    <a class="alt" href="addin/taskpane.html">Try in the browser</a>
+    <a class="alt" href="https://github.com/inosion/presenie">Source &amp; docs</a>
+  </div>
+
+  <h2>Install the CLI</h2>
+<pre><code>curl -fsSL https://inosion.github.io/presenie/install.sh | sh      # Linux, macOS
+irm https://inosion.github.io/presenie/install.ps1 | iex           # Windows</code></pre>
+
+  <h2>Use it</h2>
+<pre><code>presenie inspect deck.pptx
+presenie merge -t deck.pptx -d data.yaml -o out.pptx --report text
+presenie check out.pptx</code></pre>
+
+  <h2>Template syntax</h2>
+  <table>
+    <tr><th>Write (in PowerPoint)</th><th>Effect</th></tr>
+    <tr><td><code>{{ $.title }}</code></td><td>value from the data root (JSONPath)</td></tr>
+    <tr><td><code>{{ @.name }}</code></td><td>value from the current repeat item</td></tr>
+    <tr><td><code>{context=$.items[*]}</code> in a text box</td><td>repeat the slide per item</td></tr>
+    <tr><td><code>{context=@.rows[*]}</code> in a table's first cell</td><td>repeat the next row per item</td></tr>
+    <tr><td><code>{context=@.xs[*] dir=0 gap=6pt}</code> inside a group</td><td>repeat the group sideways (90 = down)</td></tr>
+    <tr><td>alt text <code>{{ @.photo }}</code> on a picture</td><td>replace the image (path, URL or data: URI)</td></tr>
+  </table>
+
+  <h2>PowerPoint add-in (Windows, Mac, Microsoft 365)</h2>
+  <p>On the web: <em>Home → Add-ins → My Add-ins → Upload My Add-in</em> and choose
+    <a href="addin/manifest.xml">manifest.xml</a>. For a whole organisation, upload the manifest in the Microsoft 365 admin
+    center under <em>Integrated apps</em>. On macOS desktop, run <code>presenie addin install</code>. The merge runs locally in your
+    browser through WebAssembly, and no data leaves your device.</p>
+
+  <h2>For AI agents</h2>
+  <p>An agent skill is published at <a href="SKILL.md">SKILL.md</a>. In Claude Code, run
+    <code>/plugin marketplace add inosion/presenie</code>.</p>
+</main>
+</body>
+</html>

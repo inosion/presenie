@@ -9,3 +9,5 @@ addin/pkg/
 *.pptx
 !samples/*.pptx
 !crates/presenie-core/tests/fixtures/*.pptx
+addin/manifest.dev.xml
+.archify/

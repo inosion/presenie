@@ -1,13 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/presenie-core", "crates/presenie-cli", "crates/presenie-wasm"]
+members = ["crates/presenie-core", "crates/presenie-cli", "crates/presenie-wasm", "xtask"]
 default-members = ["crates/presenie-core", "crates/presenie-cli"]
 
 [workspace.package]
 version = "0.2.0"
 edition = "2024"
 rust-version = "1.85"
-license = "Apache-2.0"
 repository = "https://github.com/inosion/presenie"
 homepage = "https://github.com/inosion/presenie"
 authors = ["Inosion"]

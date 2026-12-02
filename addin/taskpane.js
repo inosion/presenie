@@ -80,7 +80,7 @@ function supports(v) {
   return inOffice && Office.context.requirements.isSetSupported("PowerPointApi", v);
 }
 
-async function deliver(pptx, mode) {
+async function deliver(pptx, mode, slideCount, tplMode) {
   const b64 = toBase64(pptx);
   if (mode === "new") {
     if (!supports("1.1")) return download(pptx);
@@ -90,17 +90,35 @@ async function deliver(pptx, mode) {
   if (mode === "insert" || mode === "replace") {
     if (!supports("1.2")) throw new Error("This version of PowerPoint cannot insert slides from an add-in (needs PowerPointApi 1.2). Use “Open as a new presentation”.");
     if (mode === "replace" && !supports("1.3")) throw new Error("Replacing slides needs PowerPointApi 1.3. Use “Add the slides”.");
+    // Never leave the deck empty: an all-repeat template over empty lists yields no slides.
+    if (slideCount === 0) throw new Error("The merge produced no slides (every slide repeats over an empty list). Nothing was changed.");
+    // Replacing the slides the template was read from would destroy the template itself.
+    if (mode === "replace" && tplMode === "current") {
+      throw new Error("Replace would delete the template slides this merge was read from. Choose “Open as a new presentation”, or pick a .pptx file as the template.");
+    }
     await PowerPoint.run(async (ctx) => {
-      const slides = ctx.presentation.slides;
-      slides.load("items/id");
-      await ctx.sync();
-      const old = slides.items.map((s) => s.id);
-      const last = old[old.length - 1];
-      ctx.presentation.insertSlidesFromBase64(b64, { formatting: "KeepSourceFormatting", targetSlideId: last });
+      const ids = async () => {
+        const slides = ctx.presentation.slides;
+        slides.load("items/id");
+        await ctx.sync();
+        return slides.items.map((s) => s.id);
+      };
+      const old = await ids();
+      const opts = { formatting: "KeepSourceFormatting" };
+      if (old.length) opts.targetSlideId = old[old.length - 1];
+      ctx.presentation.insertSlidesFromBase64(b64, opts);
       await ctx.sync();
       if (mode === "replace") {
-        for (const id of old) ctx.presentation.slides.getItem(id).delete();
-        await ctx.sync();
+        const added = (await ids()).filter((id) => !old.includes(id));
+        try {
+          for (const id of old) ctx.presentation.slides.getItem(id).delete();
+          await ctx.sync();
+        } catch (e) {
+          // Roll back: take the generated slides out again so the deck is not left half-replaced.
+          for (const id of added) ctx.presentation.slides.getItem(id).delete();
+          await ctx.sync();
+          throw new Error(`Couldn't remove the original slides (${e.message || e}); the generated slides were removed again.`);
+        }
       }
     });
     return mode === "replace" ? "Replaced the slides with the generated ones." : "Added the generated slides at the end.";
@@ -191,7 +209,8 @@ async function main() {
     setStatus("Merging…");
     const { pptx, report } = merge(tpl, data, "auto", $("strict").checked, await imageMap());
     const mode = document.querySelector('input[name="out"]:checked').value;
-    const msg = await deliver(pptx, mode);
+    const tplMode = document.querySelector('input[name="tpl"]:checked').value;
+    const msg = await deliver(pptx, mode, report.output_slides, tplMode);
     setStatus(`${msg} ${report.output_slides} slides, ${report.replacements} fields filled.`, "ok");
     setWarnings(report.warnings);
   }));

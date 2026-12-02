@@ -1,0 +1,11 @@
+{
+  "name": "presenie",
+  "owner": { "name": "Inosion" },
+  "plugins": [
+    {
+      "name": "presenie",
+      "source": "./",
+      "description": "Skill for rendering PowerPoint templates with JSON/YAML data via the presenie CLI."
+    }
+  ]
+}

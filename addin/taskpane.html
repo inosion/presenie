@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Presenie</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="taskpane.css">
+</head>
+<body>
+  <header>
+    <img src="assets/icon-32.png" alt="" width="24" height="24">
+    <h1>Presenie</h1>
+    <span id="version" class="muted"></span>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. Template</h2>
+      <label class="choice"><input type="radio" name="tpl" value="current" checked> This presentation</label>
+      <label class="choice"><input type="radio" name="tpl" value="file"> A .pptx file</label>
+      <input type="file" id="tplFile" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>
+      <button id="inspectBtn" class="secondary">Show fields in template</button>
+      <div id="fields" class="fields" hidden></div>
+    </section>
+
+    <section>
+      <h2>2. Data</h2>
+      <input type="file" id="dataFile" accept=".json,.yaml,.yml,application/json,text/yaml">
+      <textarea id="dataText" rows="9" spellcheck="false" placeholder='{"title": "Q3 review", "items": [{"name": "…"}]}'></textarea>
+      <details>
+        <summary>Images used by the data (optional)</summary>
+        <p class="muted">Pick the image files your data refers to by name (for example <code>photo: harry.png</code>).
+          <code>data:</code> URIs work without this.</p>
+        <input type="file" id="imageFiles" accept="image/png,image/jpeg,image/gif,image/bmp" multiple>
+      </details>
+    </section>
+
+    <section>
+      <h2>3. Generate</h2>
+      <label class="choice"><input type="radio" name="out" value="new" checked> Open as a new presentation</label>
+      <label class="choice"><input type="radio" name="out" value="insert"> Add the slides to this presentation</label>
+      <label class="choice"><input type="radio" name="out" value="replace"> Replace this presentation's slides</label>
+      <label class="choice"><input type="radio" name="out" value="download"> Download .pptx</label>
+      <label class="choice"><input type="checkbox" id="strict"> Strict (stop on any missing value)</label>
+      <button id="mergeBtn" class="primary">Generate</button>
+    </section>
+
+    <div id="status" role="status" aria-live="polite"></div>
+    <ul id="warnings"></ul>
+  </main>
+
+  <footer class="muted">
+    <a href="https://github.com/inosion/presenie#template-syntax" target="_blank" rel="noopener">Template syntax</a> ·
+    runs entirely on your device, nothing is uploaded
+  </footer>
+
+  <script type="module" src="taskpane.js"></script>
+</body>
+</html>

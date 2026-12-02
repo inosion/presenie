@@ -1,8 +1,21 @@
-[package]
-name = "presenie"
-version = "0.1.0"
-edition = "2024"
+[workspace]
+resolver = "3"
+members = ["crates/presenie-core", "crates/presenie-cli", "crates/presenie-wasm", "xtask"]
+default-members = ["crates/presenie-core", "crates/presenie-cli"]
 
-[dependencies]
-clap = { version = "4.5.31", features = ["derive"] }
-ooxmlsdk = { git = "https://github.com/KaiserY/ooxmlsdk", version = "0.2.0", features = ["parts"] }
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.85"
+repository = "https://github.com/inosion/presenie"
+homepage = "https://github.com/inosion/presenie"
+authors = ["Inosion"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+opt-level = 3
+
+[profile.release.package.presenie-wasm]
+opt-level = "s"

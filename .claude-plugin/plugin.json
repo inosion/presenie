@@ -1,0 +1,9 @@
+{
+  "name": "presenie",
+  "version": "0.2.0",
+  "description": "Render PowerPoint (.pptx) templates with JSON/YAML data using the presenie CLI: repeat slides, table rows and shape groups, fill text and images, validate output.",
+  "author": { "name": "Inosion" },
+  "homepage": "https://github.com/inosion/presenie",
+  "repository": "https://github.com/inosion/presenie",
+  "keywords": ["powerpoint", "pptx", "template", "mail-merge", "slides", "office"]
+}

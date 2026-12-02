@@ -7,6 +7,8 @@ it. `presenie` produces the filled-in `.pptx`, repeating slides, table rows and 
 every item in your data. Everything you styled survives (themes, layouts, fills, effects, charts,
 notes, animations), because presenie edits the slide XML directly rather than rebuilding shapes.
 
+![One template slide plus a JSON list of three pets becomes three filled-in slides](docs/images/how-it-works.png)
+
 - **CLI**: a single static binary for Linux, macOS and Windows (x86_64 and arm64)
 - **PowerPoint add-in**: PowerPoint for Windows, Mac and the web (Microsoft 365). It runs locally
   in WebAssembly, and nothing is uploaded.
@@ -55,11 +57,25 @@ Type these into the slides in PowerPoint:
   `{{ $.pets[?(@.type=='dog')].name }}` work, and curly quotes are accepted.
 - `$.a.0.b` is accepted as a shorthand for `$.a[0].b`.
 
-See [`samples/`](samples) for two templates and matching data:
+### Example
+
+![Close-up: {{ @.name }}, {{ @.type }} and a repeating group in the template; Big Bird, bird, seed and corn in the output](docs/images/fields.png)
+
+On slide 2 of [`samples/sample_template1.pptx`](samples/sample_template1.pptx):
+- the text box `{context=$.pets[*]}` makes one copy of the slide per pet, and is removed from
+  the output;
+- `{{ @.name }}` and `{{ @.type }}` take the values from the current pet;
+- `{{ $.meta }}` reads from the top of the data;
+- the group whose label holds `{context=@.food[*] dir=90 gap=2}` repeats downwards once per
+  food, 2 pt apart;
+- the table whose first cell holds `{context=@.food[*]}` gets one row per food.
 
 ```bash
-presenie merge -t samples/sample_template1.pptx -d samples/data.json -o out/pets.pptx
+presenie inspect samples/sample_template1.pptx        # lists those fields and repeats
+presenie merge -t samples/sample_template1.pptx -d samples/data.json -o out/pets.pptx --strict
 ```
+
+[`samples/`](samples) also has a second template and the same data as YAML (`data.yml`).
 
 ## PowerPoint add-in
 
@@ -104,6 +120,14 @@ These are the "PowerPoint found a problem with content" and lost-formatting bugs
   LibreOffice-made decks, and animations pointing at removed shapes.
 
 `presenie check` tests for all of these.
+
+## Architecture
+
+![presenie architecture: one Rust core used by the CLI, the WebAssembly add-in and the agent skill; CI builds releases and the Pages site](docs/images/architecture.svg)
+
+One engine, `presenie-core`, takes the template and data as bytes and returns bytes, with no
+file or network access. The CLI, the add-in (through WebAssembly) and agents (through the CLI)
+all use that same engine, so a template behaves the same everywhere.
 
 ## Development
 

@@ -4,7 +4,7 @@ members = ["crates/presenie-core", "crates/presenie-cli", "crates/presenie-wasm"
 default-members = ["crates/presenie-core", "crates/presenie-cli"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.85"
 repository = "https://github.com/inosion/presenie"
